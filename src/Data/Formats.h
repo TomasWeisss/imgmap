@@ -29,6 +29,15 @@ static_assert(std::is_trivially_copyable_v<Header>);
 static_assert(std::is_standard_layout_v<Header>);
 
 
+template<typename T>
+concept Record = std::is_trivially_copyable_v<T> && std::is_standard_layout_v<T> && requires
+{
+    requires std::same_as<std::remove_cv_t<decltype(T::Magic)>, u64>;
+    std::integral_constant<u64, T::Magic>{};
+    requires std::same_as<std::remove_cv_t<decltype(T::Version)>, u64>;
+    std::integral_constant<u64, T::Version>{};
+};
+
 struct ItemRecord
 {
     static constexpr u64 Magic = MakeMagic("IMGMAPIM");
@@ -42,8 +51,7 @@ struct ItemRecord
 };
 
 static_assert(sizeof(ItemRecord) == 32);
-static_assert(std::is_trivially_copyable_v<ItemRecord>);
-static_assert(std::is_standard_layout_v<ItemRecord>);
+static_assert(Record<ItemRecord>);
 
 
 struct EmbeddingRecord
@@ -56,8 +64,7 @@ struct EmbeddingRecord
 };
 
 static_assert(sizeof(EmbeddingRecord) == EmbeddingRecord::VectorLength * 2);
-static_assert(std::is_trivially_copyable_v<EmbeddingRecord>);
-static_assert(std::is_standard_layout_v<EmbeddingRecord>);
+static_assert(Record<EmbeddingRecord>);
 
 
 struct LayoutRecord
@@ -70,7 +77,6 @@ struct LayoutRecord
 };
 
 static_assert(sizeof(LayoutRecord) == 16);
-static_assert(std::is_trivially_copyable_v<LayoutRecord>);
-static_assert(std::is_standard_layout_v<LayoutRecord>);
+static_assert(Record<LayoutRecord>);
 
 }

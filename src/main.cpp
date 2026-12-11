@@ -4,6 +4,9 @@
 
 #include "Data/MappedFile.h"
 #include "Data/Formats.h"
+#include "Data/RecordFile.h"
+
+using namespace imgmap;
 
 static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
     const VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,
@@ -103,20 +106,28 @@ int main(int argc, char** argv)
     }
 
     // Reader test
-    if (argc > 1)
+    auto items = RecordFile<format::ItemRecord>::Open("data/items.bin");
+    auto layout = RecordFile<format::LayoutRecord>::Open("data/layout.bin");
+    if (items.has_value())
     {
-        auto p = std::string(argv[1]);
-        LOG("Opening {}", p);
-        if (auto mf = MappedFile::Open(p); mf.has_value())
+        auto records = items.value().Records();
+        auto layouts = layout.value().Records();
+        LOG("Items records: {}", records.size());
+        LOG("Layout records: {}", layouts.size());
+
+        auto readCount = std::min(records.size(), UINT64_C(10));
+        for (size_t i = 0; i < readCount; i++)
         {
-            auto data = mf.value().Data();
-            LOG("Mapping size: {}", data.size());
-        }
-        else
-        {
-            LOG_ERROR(mf.error());
+            const auto& r = records[i];
+            const auto& l = layouts[i];
+            LOG("Image {}: size {}x{}, path: {}, X: {}, Y: {}", i, r.Width, r.Height, items->StringAt(r.PathStringOffset), l.X, l.Y);
         }
     }
+    else
+    {
+        LOG_ERROR(items.error());
+    }
+
 
     // while (!glfwWindowShouldClose(window))
     // {
