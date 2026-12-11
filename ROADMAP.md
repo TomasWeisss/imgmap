@@ -326,6 +326,17 @@ fp16 overflow in custom code; the ONNX Runtime DLL size (keep it out of the core
 **Goal:** the map labels itself, and screenshots can be found by the text inside them.
 
 **Steps**
+- [ ] **Evaluate Mirage first** (Cactus Compute, Apache-2.0, ~22 MB, one pass gives scene description, objects + boxes, OCR, relations
+      as JSON; own runtime with Windows x64 builds, not ONNX). In Python (`pip install cactus-compute`, `cactus.Mirage().describe()`)
+      on 50–100 images from the test corpus, check:
+      - **Speed** on your CPU per image (the published 74 ms is a phone NPU; no desktop or GPU numbers exist). Extrapolate to 100k images.
+      - **OCR on screenshots:** input is letterboxed to 512 px, so small UI text may be lost. Does "LNK2019"-style text come out?
+        Compare against Windows OCR / PaddleOCR on the same images. Latin script only.
+      - **Label quality:** aggregate its object/scene words per cluster (c-TF-IDF). Are they good enough to replace the VLM step below?
+      - **Busy images:** reportedly capped at 64 object / 32 text proposals.
+      Outcome decides whether it replaces the VLM labelling step, adds per-image tags/boxes alongside it, or is dropped.
+      If kept: run it in the indexer worker process (never the core exe), store its output in the rebuildable cache keyed by model ID,
+      compactly (word IDs, int16 boxes) rather than raw JSON. Record the result in the decision log.
 - [ ] **OCR:** Windows OCR (`Windows.Media.Ocr`, zero dependencies) or PaddleOCR/RapidOCR models through ONNX Runtime (cross-platform).
       Store the text per image.
 - [ ] **Text search over OCR + filenames.** This is probably the moment SQLite with FTS5 earns its place. Otherwise write a small inverted index.
@@ -384,3 +395,4 @@ Format: date — decision — reason. Revisit entries when the reason stops bein
 - _(phase 6)_ ImGui: debug-only / panels / not at all — ?
 - _(phase 7)_ Index location: global / per library — ?
 - _(phase 8)_ CLIP model: ? — ?
+- _(phase 11)_ Mirage: replaces VLM labels / adds per-image tags and boxes / dropped — ?

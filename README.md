@@ -29,6 +29,7 @@ Inspired by File Pilot and F3D.
 - Support for HDR images and videos.
 - Read all storage for new images like Everything with NTFS USN change journal.
 - After the app is closed, keep it running in the background for some time as user is likely to open images in waves.
+- Mirage VLM for object and relationship labeling and OCR.
 
 ## Questions
 - What to do when new images appear while a map already exists?
