@@ -1,9 +1,14 @@
 #pragma once
 
+namespace imgmap {
+
 class MappedFile
 {
 public:
     [[nodiscard]] static std::expected<MappedFile, std::string> Open(const std::filesystem::path& path);
+
+    template<typename T>
+    const T* Get(size_t offset) const noexcept;
 
     std::span<const std::byte> Data() const;
 

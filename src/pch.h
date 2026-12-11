@@ -28,12 +28,14 @@
 #define COLOR_YELLOW "\033[33m"
 #define COLOR_RED "\033[31m"
 
-#define INTERNAL_LOG(color, format_str, ...) Logger::Log(std::filesystem::path(__FILE__).stem().string(), Logger::Format(format_str __VA_OPT__(,) __VA_ARGS__), color)
-#define LOG(format_str, ...) INTERNAL_LOG(Logger::Severity::Info, format_str __VA_OPT__(,) __VA_ARGS__)
-#define LOG_WARNING(format_str, ...) INTERNAL_LOG(Logger::Severity::Warning, format_str __VA_OPT__(,) __VA_ARGS__)
-#define LOG_ERROR(format_str, ...) INTERNAL_LOG(Logger::Severity::Error, format_str __VA_OPT__(,) __VA_ARGS__)
+#define INTERNAL_LOG(color, format_str, ...) imgmap::Logger::Log(std::filesystem::path(__FILE__).stem().string(), imgmap::Logger::Format(format_str __VA_OPT__(,) __VA_ARGS__), color)
+#define LOG(format_str, ...) INTERNAL_LOG(imgmap::Logger::Severity::Info, format_str __VA_OPT__(,) __VA_ARGS__)
+#define LOG_WARNING(format_str, ...) INTERNAL_LOG(imgmap::Logger::Severity::Warning, format_str __VA_OPT__(,) __VA_ARGS__)
+#define LOG_ERROR(format_str, ...) INTERNAL_LOG(imgmap::Logger::Severity::Error, format_str __VA_OPT__(,) __VA_ARGS__)
 
 // Type aliases
+namespace imgmap {
+
 using i8 = int8_t;
 using i16 = int16_t;
 using i32 = int32_t;
@@ -43,3 +45,5 @@ using u8 = uint8_t;
 using u16 = uint16_t;
 using u32 = uint32_t;
 using u64 = uint64_t;
+
+}

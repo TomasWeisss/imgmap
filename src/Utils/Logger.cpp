@@ -1,12 +1,15 @@
 #include "Logger.h"
 #include <utility>
 
+
+namespace imgmap {
+
 std::array<Logger::LogEntry, Logger::MAX_TRACKED_MESSAGES> Logger::_recentMessages{};
 std::mutex Logger::_mutex;
 
 static const char* GetColor(Logger::Severity severity)
 {
-    switch (severity) 
+    switch (severity)
     {
         case Logger::Severity::Info:
             return COLOR_WHITE;
@@ -20,18 +23,18 @@ static const char* GetColor(Logger::Severity severity)
     std::unreachable();
 }
 
-void Logger::Log(const std::string &origin, const std::string &message, Severity severity)
+void Logger::Log(const std::string& origin, const std::string& message, Severity severity)
 {
     Log(std::format("[{}] {}", origin, message), severity);
 }
 
-void Logger::Log(const std::string &str, Severity severity)
+void Logger::Log(const std::string& str, Severity severity)
 {
     std::lock_guard lock(_mutex);
 
     auto now = std::chrono::steady_clock::now();
 
-    for (auto &entry : _recentMessages)
+    for (auto& entry: _recentMessages)
     {
         if (entry.count == 0 || entry.message != str)
             continue;
@@ -55,7 +58,7 @@ void Logger::Log(const std::string &str, Severity severity)
 
     // Replace oldest
     auto oldestEntry = std::ranges::min_element(_recentMessages,
-                                                [](const LogEntry &a, const LogEntry &b)
+                                                [](const LogEntry& a, const LogEntry& b)
                                                 {
                                                     if (a.count == 0)
                                                         return true;
@@ -79,7 +82,7 @@ void Logger::FlushMessages()
 
     auto now = std::chrono::steady_clock::now();
 
-    for (auto &entry : _recentMessages)
+    for (auto& entry: _recentMessages)
     {
         if (entry.count == 0)
             continue;
@@ -98,4 +101,6 @@ void Logger::FlushMessages()
             std::println("{}{} ({}x){}", GetColor(entry.severity), entry.message, entry.count, COLOR_WHITE);
         }
     }
+}
+
 }

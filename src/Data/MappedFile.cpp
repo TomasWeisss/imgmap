@@ -1,6 +1,8 @@
 #include "MappedFile.h"
 #include <Windows.h>
 
+namespace imgmap {
+
 static std::string FormatLastError()
 {
     const auto code = GetLastError();
@@ -49,4 +51,6 @@ MappedFile::MappedFile(void* dataPtr, size_t size) : _dataPtr(dataPtr), _size(si
 void MappedFile::UnmapDeleter::operator()(const void* view) const noexcept
 {
     UnmapViewOfFile(view);
+}
+
 }
