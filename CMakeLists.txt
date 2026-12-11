@@ -16,6 +16,7 @@ include(cmake/fetch-deps.cmake)
 file(GLOB_RECURSE CPP_SOURCE_FILES CONFIGURE_DEPENDS "src/*.h" "src/*.cpp")
 add_executable(${PROJECT_NAME}
   ${CPP_SOURCE_FILES}
+  src/win.manifest
 )
 
 set_target_properties(${PROJECT_NAME} PROPERTIES
@@ -29,10 +30,10 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE src/pch.h)
 target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
 if (WIN32)
-  # UNICODE: Win32 macros resolve to the W (UTF-16) functions, so non-ASCII paths work.
-  target_compile_definitions(${PROJECT_NAME} PRIVATE
-    UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN
-  )
+    # UNICODE: Generic Win32 calls resolve to W, always call explicitly
+    target_compile_definitions(${PROJECT_NAME} PRIVATE
+      UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN
+    )
 endif ()
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
@@ -44,13 +45,13 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 
 # Compiler flags
 if (MSVC)
-  target_compile_options(${PROJECT_NAME} PRIVATE
-    $<$<COMPILE_LANGUAGE:CXX>:/W4 /w14062 /utf-8 /Zc:preprocessor /Zc:__cplusplus>
-  )
+    target_compile_options(${PROJECT_NAME} PRIVATE
+      $<$<COMPILE_LANGUAGE:CXX>:/W4 /w14062 /utf-8 /Zc:preprocessor /Zc:__cplusplus>
+    )
 else ()
-  target_compile_options(${PROJECT_NAME} PRIVATE
-    $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -pedantic -Wno-sign-compare>
-  )
+    target_compile_options(${PROJECT_NAME} PRIVATE
+      $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -pedantic -Wno-sign-compare>
+    )
 endif ()
 
 
