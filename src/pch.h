@@ -17,6 +17,7 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include <expected>
 
 // Vulkan
 #include <volk.h>

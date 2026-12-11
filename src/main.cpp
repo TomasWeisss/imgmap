@@ -2,6 +2,9 @@
 #include <iostream>
 #include <print>
 
+#include "Data/MappedFile.h"
+#include "Data/FileHeader.h"
+
 static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
     const VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,
     VkDebugUtilsMessageTypeFlagsEXT,
@@ -17,7 +20,7 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
     return VK_FALSE;
 }
 
-int main(int, char*[])
+int main(int argc, char** argv)
 {
     std::println("Starting {}...", APP_NAME);
 
@@ -99,6 +102,21 @@ int main(int, char*[])
         return 0;
     }
 
+    // Reader test
+    if (argc > 1)
+    {
+        auto p = std::string(argv[1]);
+        LOG("Opening {}", p);
+        if (auto mf = MappedFile::Open(p); mf.has_value())
+        {
+            auto data = mf.value().Data();
+            LOG("Mapping size: {}", data.size());
+        }
+        else
+        {
+            LOG_ERROR(mf.error());
+        }
+    }
 
     // while (!glfwWindowShouldClose(window))
     // {
