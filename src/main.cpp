@@ -31,8 +31,8 @@ int main(int argc, char** argv)
     if (volkInitialize() != VK_SUCCESS)
     {
         LOG_ERROR("Could not initialize volk.");
-        return 0;
-    };
+        return EXIT_FAILURE;
+    }
 
     // GLFW
     glfwInitVulkanLoader(vkGetInstanceProcAddr);
@@ -40,7 +40,7 @@ int main(int argc, char** argv)
     if (glfwVulkanSupported() != GLFW_TRUE)
     {
         LOG_ERROR("GLFW does not have Vulkan support.");
-        return 0;
+        return EXIT_FAILURE;
     }
 
     // Vulkan
@@ -56,8 +56,8 @@ int main(int argc, char** argv)
     const char** glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
     if (glfwExtensions == nullptr)
     {
-        std::cout << "Could not get required extensions for GLFW." << std::endl;
-        return 0;
+        LOG_ERROR("Could not get required extensions for GLFW.");
+        return EXIT_FAILURE;
     }
     extensions.append_range(std::span(glfwExtensions, glfwExtensionCount));
     LOG("Vulkan extensions: {}", extensions);
@@ -89,7 +89,7 @@ int main(int argc, char** argv)
     if (vkCreateInstance(&instanceCreateInfo, nullptr, &vulkanInstance) != VK_SUCCESS)
     {
         LOG_ERROR("Could not create Vulkan instance.");
-        return 0;
+        return EXIT_FAILURE;
     }
 
     volkLoadInstance(vulkanInstance);
@@ -102,20 +102,25 @@ int main(int argc, char** argv)
     if (glfwCreateWindowSurface(vulkanInstance, window, nullptr, &surface) != VK_SUCCESS)
     {
         LOG_ERROR("Failed to create Vulkan surface.");
-        return 0;
+        return EXIT_FAILURE;
     }
 
     // Reader test
     auto items = RecordFile<format::ItemRecord>::Open("data/items.bin");
     auto layout = RecordFile<format::LayoutRecord>::Open("data/layout.bin");
-    if (items.has_value())
+    if (items.has_value() && layout.has_value())
     {
         auto records = items.value().Records();
         auto layouts = layout.value().Records();
+        if (records.size() != layouts.size())
+        {
+            LOG_ERROR("Items and layout record counts do not match.");
+            return EXIT_FAILURE;
+        }
         LOG("Items records: {}", records.size());
         LOG("Layout records: {}", layouts.size());
 
-        auto readCount = std::min(records.size(), UINT64_C(10));
+        auto readCount = std::min(records.size(), std::size_t{ 10 });
         for (size_t i = 0; i < readCount; i++)
         {
             const auto& r = records[i];
@@ -125,7 +130,10 @@ int main(int argc, char** argv)
     }
     else
     {
-        LOG_ERROR(items.error());
+        if (!items.has_value())
+            LOG_ERROR(items.error());
+        if (!layout.has_value())
+            LOG_ERROR(layout.error());
     }
 
 
@@ -141,5 +149,5 @@ int main(int argc, char** argv)
 
     volkFinalize();
 
-    return 0;
+    return EXIT_SUCCESS;
 }
