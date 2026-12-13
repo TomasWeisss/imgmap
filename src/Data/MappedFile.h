@@ -28,10 +28,8 @@ template<typename T>
 const T* MappedFile::Get(size_t offset) const noexcept
 {
     const auto data = Data();
-    if (data.empty())
-        return nullptr;
 
-    if (offset > data.size() - sizeof(T))
+    if (sizeof(T) > data.size() || offset > data.size() - sizeof(T))
         return nullptr;
 
     return std::start_lifetime_as<T>(data.subspan(offset, sizeof(T)).data());

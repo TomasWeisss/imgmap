@@ -3,24 +3,28 @@
 
 namespace imgmap {
 
-static std::string FormatLastError()
+namespace {
+
+std::string FormatLastError()
 {
     const auto code = GetLastError();
     return std::system_category().message(static_cast<int>(code));
+}
+
 }
 
 std::expected<MappedFile, std::string> MappedFile::Open(const std::filesystem::path& path)
 {
     HANDLE fileHandle = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (fileHandle == INVALID_HANDLE_VALUE)
-        return std::unexpected("Failed to open file, " + FormatLastError());
+        return std::unexpected("failed to open file, " + FormatLastError());
 
     LARGE_INTEGER fileSize;
     if (!GetFileSizeEx(fileHandle, &fileSize))
     {
         auto error = FormatLastError();
         CloseHandle(fileHandle);
-        return std::unexpected("Failed to get file size, " + error);
+        return std::unexpected("failed to get file size, " + error);
     }
 
     HANDLE mappingHandle = CreateFileMappingW(fileHandle, nullptr, PAGE_READONLY, 0, 0, nullptr);

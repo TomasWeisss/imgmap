@@ -28,10 +28,11 @@ std::expected<RecordFile<T>, std::string> RecordFile<T>::Open(const std::filesys
 {
     auto expectedFile = MappedFile::Open(path);
     if (!expectedFile.has_value())
-        return std::unexpected("could not open file");
+        return std::unexpected(expectedFile.error());
 
     const auto& file = expectedFile.value();
-    if (file.Data().size() < sizeof(format::Header))
+    auto fileSize = file.Data().size();
+    if (fileSize < sizeof(format::Header))
         return std::unexpected("file is too small");
 
     auto header = file.Get<format::Header>(0);
@@ -43,7 +44,10 @@ std::expected<RecordFile<T>, std::string> RecordFile<T>::Open(const std::filesys
         return std::unexpected("record file has incorrect header size");
     if (header->RecordSize != sizeof(T))
         return std::unexpected("record file has incorrect record size");
-    if (file.Data().size() != header->HeaderSize + header->RecordCount * header->RecordSize + header->StringsSize)
+
+    if (header->StringsSize > fileSize - sizeof(format::Header) ||
+        header->RecordCount > (fileSize - sizeof(format::Header) - header->StringsSize) / sizeof(T) ||
+        sizeof(format::Header) + header->RecordCount * header->RecordSize + header->StringsSize != fileSize)
         return std::unexpected("record file has unexpected size");
 
     if (header->StringsSize > 0)
