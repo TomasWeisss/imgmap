@@ -44,7 +44,7 @@ struct ItemRecord
     static constexpr u64 Version = 1;
 
     u64 PathStringOffset;
-    u64 LastModified;
+    i64 LastModified;
     u64 FileSize;
     u32 Width;
     u32 Height;
@@ -53,6 +53,10 @@ struct ItemRecord
 static_assert(sizeof(ItemRecord) == 32);
 static_assert(Record<ItemRecord>);
 
+struct Half
+{
+    u16 Bytes;
+};
 
 struct EmbeddingRecord
 {
@@ -60,7 +64,7 @@ struct EmbeddingRecord
     static constexpr u64 Version = 1;
     static constexpr u64 VectorLength = 768;
 
-    u16 Values[VectorLength]; // TODO Should be float16
+    Half Values[VectorLength];
 };
 
 static_assert(sizeof(EmbeddingRecord) == EmbeddingRecord::VectorLength * 2);
@@ -72,8 +76,8 @@ struct LayoutRecord
     static constexpr u64 Magic = MakeMagic("IMGMAPML");
     static constexpr u64 Version = 1;
 
-    u64 X;
-    u64 Y;
+    double X;
+    double Y;
 };
 
 static_assert(sizeof(LayoutRecord) == 16);
