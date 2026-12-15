@@ -1,10 +1,10 @@
+#include <volk.h>
 #include <GLFW/glfw3.h>
 #include <iostream>
 #include <print>
-
-#include "Data/MappedFile.h"
-#include "Data/Formats.h"
-#include "Data/RecordFile.h"
+#include <queue>
+#include "Vk/vk.h"
+#include "Vk/vma.h"
 
 using namespace imgmap;
 
@@ -76,65 +76,160 @@ int main(int argc, char** argv)
     };
 
     // Create instance
-    VkInstanceCreateInfo instanceCreateInfo{
-        .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
-        .pNext = &debugInfo,
-        .pApplicationInfo = &appInfo,
-        .enabledLayerCount = static_cast<uint32_t>(requestedLayers.size()),
-        .ppEnabledLayerNames = requestedLayers.data(),
-        .enabledExtensionCount = static_cast<uint32_t>(extensions.size()),
-        .ppEnabledExtensionNames = extensions.data(),
-    };
-    VkInstance vulkanInstance = nullptr;
-    if (vkCreateInstance(&instanceCreateInfo, nullptr, &vulkanInstance) != VK_SUCCESS)
+    auto createRes = vk::CreateInstance(appInfo, requestedLayers, extensions, &debugInfo);
+    if (!createRes.has_value())
     {
-        LOG_ERROR("Could not create Vulkan instance.");
+        LOG_ERROR("Could not create Vulkan instance ({}).", createRes.error());
+        return EXIT_FAILURE;
+    }
+    auto vkInstance = createRes.value();
+    volkLoadInstance(vkInstance);
+
+    // Pick physical device
+    auto physicalDevicesRes = vk::EnumeratePhysicalDevices(vkInstance);
+    if (!physicalDevicesRes.has_value())
+    {
+        LOG_ERROR("Could not enumerate Vulkan devices ({}).", physicalDevicesRes.error());
+        return EXIT_FAILURE;
+    }
+    std::string devicesString;
+    for (auto device: physicalDevicesRes.value())
+    {
+        auto deviceProperties = vk::GetDevicePhysicalProperties2(device);
+        devicesString += std::format("{} (API {}), ", deviceProperties.properties.deviceName, deviceProperties.properties.apiVersion);
+    }
+    LOG("Physical devices: {}", devicesString);
+    auto physicalDevice = physicalDevicesRes.value()[0];
+
+    // Pick queue family
+    auto queueFamilies = vk::GetPhysicalDeviceQueueFamilyProperties(physicalDevice);
+    u32 queueFamily = 0;
+    for (u32 i = 0; i < queueFamilies.size(); i++)
+    {
+        if (queueFamilies[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)
+        {
+            queueFamily = i;
+            break;
+        }
+    }
+    if (glfwGetPhysicalDevicePresentationSupport(vkInstance, physicalDevice, queueFamily) != GLFW_TRUE)
+    {
+        LOG_ERROR("Failed to get presentation support.");
         return EXIT_FAILURE;
     }
 
-    volkLoadInstance(vulkanInstance);
+    // Create device and queue
+    const float qfPriorities{ 1.0f };
+    VkDeviceQueueCreateInfo queueCreateInfo{
+        .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+        .queueFamilyIndex = queueFamily,
+        .queueCount = 1,
+        .pQueuePriorities = &qfPriorities,
+    };
+
+    VkPhysicalDeviceFeatures vk10features{};
+    VkPhysicalDeviceVulkan12Features vk12Features{
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+        .descriptorIndexing = true,
+        .shaderSampledImageArrayNonUniformIndexing = true,
+        .descriptorBindingVariableDescriptorCount = true,
+        .runtimeDescriptorArray = true,
+        .bufferDeviceAddress = true
+    };
+    VkPhysicalDeviceVulkan13Features vk13Features{
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
+        .pNext = &vk12Features,
+        .synchronization2 = true,
+        .dynamicRendering = true
+    };
+
+    const std::vector deviceExtensions{ VK_KHR_SWAPCHAIN_EXTENSION_NAME };
+    VkDeviceCreateInfo deviceCreateInfo{
+        .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
+        .pNext = &vk13Features,
+        .queueCreateInfoCount = 1,
+        .pQueueCreateInfos = &queueCreateInfo,
+        .enabledExtensionCount = static_cast<u32>(deviceExtensions.size()),
+        .ppEnabledExtensionNames = deviceExtensions.data(),
+        .pEnabledFeatures = &vk10features
+    };
+    auto deviceRes = vk::CreateDevice(physicalDevice, deviceCreateInfo);
+    if (!deviceRes.has_value())
+    {
+        LOG_ERROR("Failed to create logical device ({}).", deviceRes.error());
+        return EXIT_FAILURE;
+    }
+    auto device = deviceRes.value();
+    auto queue = vk::GetDeviceQueue(device, queueFamily, 0);
+
+    // VMA
+    VmaAllocatorCreateInfo allocatorCreateInfo{
+        .flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT,
+        .physicalDevice = physicalDevice,
+        .device = device,
+        .instance = vkInstance,
+        .vulkanApiVersion = VK_API_VERSION_1_4
+    };
+    auto allocatorRes = vma::CreateAllocator(allocatorCreateInfo);
+    if (!allocatorRes.has_value())
+    {
+        LOG_ERROR("Failed to create allocator ({}).", allocatorRes.error());
+        return EXIT_FAILURE;
+    }
+    auto allocator = allocatorRes.value();
 
     // Window
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     GLFWwindow* window = glfwCreateWindow(1600, 900, APP_NAME, nullptr, nullptr);
 
     VkSurfaceKHR surface;
-    if (glfwCreateWindowSurface(vulkanInstance, window, nullptr, &surface) != VK_SUCCESS)
+    if (auto vkRes = glfwCreateWindowSurface(vkInstance, window, nullptr, &surface); vkRes != VK_SUCCESS)
     {
-        LOG_ERROR("Failed to create Vulkan surface.");
+        LOG_ERROR("Failed to create Vulkan surface ({}).", vkRes);
         return EXIT_FAILURE;
     }
 
-    // Reader test
-    auto items = RecordFile<format::ItemRecord>::Open("data/items.bin");
-    auto layout = RecordFile<format::LayoutRecord>::Open("data/layout.bin");
-    if (items.has_value() && layout.has_value())
+    // Surface and swapchain
+    auto surfaceCapabilitiesRes = vk::GetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface);
+    if (!surfaceCapabilitiesRes.has_value())
     {
-        auto records = items.value().Records();
-        auto layouts = layout.value().Records();
-        if (records.size() != layouts.size())
-        {
-            LOG_ERROR("Items and layout record counts do not match.");
-            return EXIT_FAILURE;
-        }
-        LOG("Items records: {}", records.size());
-        LOG("Layout records: {}", layouts.size());
+        LOG_ERROR("Failed to get surface capabilities ({}).", surfaceCapabilitiesRes.error());
+        return EXIT_FAILURE;
+    }
+    auto surfaceCapabilities = surfaceCapabilitiesRes.value();
+    VkExtent2D swapchainExtent{ surfaceCapabilities.currentExtent };
+    if (surfaceCapabilities.currentExtent.width == 0xFFFFFFFF)
+        swapchainExtent = { .width = static_cast<u32>(1600), .height = static_cast<u32>(900) };
 
-        auto readCount = std::min(records.size(), std::size_t{ 10 });
-        for (size_t i = 0; i < readCount; i++)
-        {
-            const auto& r = records[i];
-            const auto& l = layouts[i];
-            LOG("Image {}: size {}x{}, path: {}, X: {}, Y: {}", i, r.Width, r.Height, items->StringAt(r.PathStringOffset), l.X, l.Y);
-        }
-    }
-    else
+    const VkFormat imageFormat{ VK_FORMAT_B8G8R8A8_SRGB };
+    VkSwapchainCreateInfoKHR swapchainCreateInfo{
+        .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
+        .surface = surface,
+        .minImageCount = surfaceCapabilities.minImageCount,
+        .imageFormat = imageFormat,
+        .imageColorSpace = VK_COLORSPACE_SRGB_NONLINEAR_KHR,
+        .imageExtent = swapchainExtent,
+        .imageArrayLayers = 1,
+        .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+        .preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR,
+        .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
+        .presentMode = VK_PRESENT_MODE_FIFO_KHR,
+    };
+    auto swapchainRes = vk::CreateSwapchainKHR(device, swapchainCreateInfo);
+    if (!swapchainRes.has_value())
     {
-        if (!items.has_value())
-            LOG_ERROR(items.error());
-        if (!layout.has_value())
-            LOG_ERROR(layout.error());
+        LOG_ERROR("Failed to create swapchain ({}).", swapchainRes.error());
+        return EXIT_FAILURE;
     }
+    auto swapchain = swapchainRes.value();
+
+    auto swapchainImagesRes = vk::GetSwapchainImagesKHR(device, swapchain);
+    if (!swapchainImagesRes.has_value())
+    {
+        LOG_ERROR("Failed to get swapchain images ({}).", swapchainImagesRes.error());
+        return EXIT_FAILURE;
+    }
+    auto swapchainImages = swapchainImagesRes.value();
 
 
     // while (!glfwWindowShouldClose(window))
@@ -143,9 +238,8 @@ int main(int argc, char** argv)
     // };
 
     // Shutdown
-    vkDestroySurfaceKHR(vulkanInstance, surface, nullptr);
-    if (vulkanInstance)
-        vkDestroyInstance(vulkanInstance, nullptr);
+    vk::DestroySurfaceKHR(vkInstance, surface);
+    vk::DestroyInstance(vkInstance);
 
     volkFinalize();
 

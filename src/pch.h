@@ -19,9 +19,6 @@
 #include <vector>
 #include <expected>
 
-// Vulkan
-#include <volk.h>
-
 // Logging
 #include "Utils/Logger.h"
 #define COLOR_WHITE "\033[0m"
