@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.25...4.4)
+cmake_minimum_required(VERSION 3.28...4.4)
 project(imgmap
   VERSION 0.1
   LANGUAGES C CXX
@@ -40,6 +40,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
   Vulkan::Headers
   volk::volk
   glfw
+  GPUOpen::VulkanMemoryAllocator
+  Vulkan::UtilityHeaders
 )
 
 
