@@ -238,7 +238,9 @@ int main(int argc, char** argv)
     // };
 
     // Shutdown
+    vk::DestroySwapchainKHR(device, swapchain);
     vk::DestroySurfaceKHR(vkInstance, surface);
+    vk::DestroyDevice(device);
     vk::DestroyInstance(vkInstance);
 
     volkFinalize();

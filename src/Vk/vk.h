@@ -114,6 +114,11 @@ auto Get(Args... args)
     return device;
 }
 
+inline void DestroyDevice(VkDevice device)
+{
+    vkDestroyDevice(device, nullptr);
+}
+
 [[nodiscard]] inline Result<VkSurfaceCapabilitiesKHR> GetPhysicalDeviceSurfaceCapabilitiesKHR(VkPhysicalDevice physicalDevice, VkSurfaceKHR surface)
 {
     VkSurfaceCapabilitiesKHR surfaceCapabilities{};
@@ -166,6 +171,11 @@ inline void DestroyInstance(VkInstance instance)
 [[nodiscard]] inline Result<std::vector<VkImage> > GetSwapchainImagesKHR(VkDevice device, VkSwapchainKHR swapchain)
 {
     return GetArray<vkGetSwapchainImagesKHR>(device, swapchain);
+}
+
+inline void DestroySwapchainKHR(VkDevice device, VkSwapchainKHR swapchain)
+{
+    vkDestroySwapchainKHR(device, swapchain, nullptr);
 }
 
 
